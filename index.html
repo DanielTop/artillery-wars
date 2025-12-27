@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artillery Wars</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            overflow: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .player-hud {
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            padding: 10px 15px;
+            border-radius: 10px;
+            min-width: 160px;
+            transition: all 0.3s ease;
+        }
+
+        .player-hud.dead {
+            opacity: 0.4;
+            transform: scale(0.95);
+        }
+
+        .player-hud.p1 { border-left: 4px solid #ff6b6b; }
+        .player-hud.p2 { border-left: 4px solid #4ecdc4; }
+        .player-hud.p3 { border-left: 4px solid #ffe66d; }
+
+        .player-name {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .p1 .player-name { color: #ff6b6b; }
+        .p2 .player-name { color: #4ecdc4; }
+        .p3 .player-name { color: #ffe66d; }
+
+        .weapon-name {
+            font-size: 11px;
+            opacity: 0.8;
+            font-weight: 400;
+        }
+
+        .health-bar {
+            height: 8px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 6px;
+        }
+
+        .health-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .p1 .health-fill { background: linear-gradient(90deg, #ff6b6b, #ee5a5a); }
+        .p2 .health-fill { background: linear-gradient(90deg, #4ecdc4, #3dbdb5); }
+        .p3 .health-fill { background: linear-gradient(90deg, #ffe66d, #ffd93d); }
+
+        .reload-bar {
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .reload-fill {
+            height: 100%;
+            background: rgba(255,255,255,0.6);
+            border-radius: 2px;
+            transition: width 0.05s linear;
+        }
+
+        .weapon-slots {
+            display: flex;
+            gap: 4px;
+        }
+
+        .weapon-slot {
+            width: 28px;
+            height: 28px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            opacity: 0.5;
+            transition: all 0.2s ease;
+        }
+
+        .weapon-slot.active {
+            opacity: 1;
+            background: rgba(255,255,255,0.25);
+            transform: scale(1.1);
+        }
+
+        .controls-hint {
+            position: fixed;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .control-group {
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 10px;
+            color: rgba(255,255,255,0.7);
+        }
+
+        .control-group.p1 { border-top: 2px solid #ff6b6b; }
+        .control-group.p2 { border-top: 2px solid #4ecdc4; }
+        .control-group.p3 { border-top: 2px solid #ffe66d; }
+
+        .control-group kbd {
+            background: rgba(255,255,255,0.15);
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-family: inherit;
+            margin: 0 1px;
+        }
+
+        .control-row {
+            margin-bottom: 3px;
+        }
+
+        .winner-screen {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(5px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+            z-index: 200;
+        }
+
+        .winner-screen.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .winner-text {
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            text-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+
+        .winner-screen.p1 .winner-text { color: #ff6b6b; }
+        .winner-screen.p2 .winner-text { color: #4ecdc4; }
+        .winner-screen.p3 .winner-text { color: #ffe66d; }
+
+        .restart-btn {
+            background: rgba(255,255,255,0.15);
+            border: 2px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 12px 30px;
+            font-size: 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .restart-btn:hover {
+            background: rgba(255,255,255,0.25);
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="game" width="2400" height="1200"></canvas>
+
+        <div class="ui-overlay">
+            <div class="player-hud p1" id="hud1">
+                <div class="player-name">
+                    Player 1
+                    <span class="weapon-name" id="weapon1">Standard</span>
+                </div>
+                <div class="health-bar"><div class="health-fill" id="health1"></div></div>
+                <div class="reload-bar"><div class="reload-fill" id="reload1"></div></div>
+                <div class="weapon-slots" id="slots1">
+                    <div class="weapon-slot active">💥</div>
+                    <div class="weapon-slot">💣</div>
+                    <div class="weapon-slot">🔥</div>
+                    <div class="weapon-slot">✨</div>
+                </div>
+            </div>
+            <div class="player-hud p2" id="hud2">
+                <div class="player-name">
+                    Player 2
+                    <span class="weapon-name" id="weapon2">Standard</span>
+                </div>
+                <div class="health-bar"><div class="health-fill" id="health2"></div></div>
+                <div class="reload-bar"><div class="reload-fill" id="reload2"></div></div>
+                <div class="weapon-slots" id="slots2">
+                    <div class="weapon-slot active">💥</div>
+                    <div class="weapon-slot">💣</div>
+                    <div class="weapon-slot">🔥</div>
+                    <div class="weapon-slot">✨</div>
+                </div>
+            </div>
+            <div class="player-hud p3" id="hud3">
+                <div class="player-name">
+                    Player 3
+                    <span class="weapon-name" id="weapon3">Standard</span>
+                </div>
+                <div class="health-bar"><div class="health-fill" id="health3"></div></div>
+                <div class="reload-bar"><div class="reload-fill" id="reload3"></div></div>
+                <div class="weapon-slots" id="slots3">
+                    <div class="weapon-slot active">💥</div>
+                    <div class="weapon-slot">💣</div>
+                    <div class="weapon-slot">🔥</div>
+                    <div class="weapon-slot">✨</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-hint">
+            <div class="control-group p1">
+                <div class="control-row"><kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd><kbd>S</kbd> aim</div>
+                <div class="control-row"><kbd>Space</kbd> fire <kbd>Q</kbd><kbd>E</kbd> weapon</div>
+            </div>
+            <div class="control-group p2">
+                <div class="control-row"><kbd>J</kbd><kbd>L</kbd> move <kbd>I</kbd><kbd>K</kbd> aim</div>
+                <div class="control-row"><kbd>B</kbd> fire <kbd>U</kbd><kbd>O</kbd> weapon</div>
+            </div>
+            <div class="control-group p3">
+                <div class="control-row"><kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd><kbd>↓</kbd> aim</div>
+                <div class="control-row"><kbd>/</kbd> fire <kbd>,</kbd><kbd>.</kbd> weapon</div>
+            </div>
+        </div>
+
+        <div class="winner-screen" id="winnerScreen">
+            <div class="winner-text" id="winnerText">Player 1 Wins!</div>
+            <button class="restart-btn" onclick="restartGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width;
+        const H = canvas.height;
+
+        // Weapons definition
+        const WEAPONS = [
+            {
+                name: 'Standard',
+                icon: '💥',
+                reloadTime: 50,
+                power: 13,
+                damage: 30,
+                radius: 40,
+                splash: 20,
+                projectiles: 1,
+                spread: 0,
+                gravity: 0.25,
+                size: 5,
+                cluster: 0
+            },
+            {
+                name: 'Heavy',
+                icon: '💣',
+                reloadTime: 90,
+                power: 11,
+                damage: 50,
+                radius: 70,
+                splash: 35,
+                projectiles: 1,
+                spread: 0,
+                gravity: 0.35,
+                size: 8,
+                cluster: 0
+            },
+            {
+                name: 'Shotgun',
+                icon: '🔥',
+                reloadTime: 60,
+                power: 14,
+                damage: 15,
+                radius: 25,
+                splash: 10,
+                projectiles: 5,
+                spread: 0.15,
+                gravity: 0.25,
+                size: 4,
+                cluster: 0
+            },
+            {
+                name: 'Cluster',
+                icon: '✨',
+                reloadTime: 80,
+                power: 12,
+                damage: 20,
+                radius: 30,
+                splash: 15,
+                projectiles: 1,
+                spread: 0,
+                gravity: 0.25,
+                size: 6,
+                cluster: 6
+            }
+        ];
+
+        // Game state
+        let terrain = [];
+        let players = [];
+        let projectiles = [];
+        let particles = [];
+        let explosions = [];
+        let gameOver = false;
+        let winner = null;
+
+        // Colors
+        const COLORS = {
+            p1: { main: '#ff6b6b', dark: '#cc5555', light: '#ff8a8a' },
+            p2: { main: '#4ecdc4', dark: '#3ba89f', light: '#7eddd6' },
+            p3: { main: '#ffe66d', dark: '#ccb855', light: '#fff09a' }
+        };
+
+        const SKY_GRADIENT = ['#1a1a2e', '#16213e', '#0f3460'];
+        const GROUND_COLOR = '#2d5016';
+        const GROUND_DARK = '#1e3a0f';
+
+        // Generate terrain
+        function generateTerrain() {
+            terrain = [];
+            const segments = 80;
+            const segmentWidth = W / segments;
+
+            for (let i = 0; i <= segments; i++) {
+                const x = i * segmentWidth;
+                let height = H * 0.4;
+                height += Math.sin(i * 0.08) * 100;
+                height += Math.sin(i * 0.04 + 1) * 70;
+                height += Math.sin(i * 0.15) * 40;
+                height += (Math.random() - 0.5) * 25;
+                terrain.push({ x, y: H - height });
+            }
+        }
+
+        function getTerrainHeight(x) {
+            const segmentWidth = W / (terrain.length - 1);
+            const index = x / segmentWidth;
+            const i = Math.floor(index);
+            const t = index - i;
+
+            if (i < 0) return terrain[0].y;
+            if (i >= terrain.length - 1) return terrain[terrain.length - 1].y;
+
+            return terrain[i].y * (1 - t) + terrain[i + 1].y * t;
+        }
+
+        function destroyTerrain(cx, cy, radius) {
+            const segmentWidth = W / (terrain.length - 1);
+
+            for (let i = 0; i < terrain.length; i++) {
+                const dx = terrain[i].x - cx;
+                const dy = terrain[i].y - cy;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < radius) {
+                    const depth = radius - dist;
+                    terrain[i].y = Math.min(H, terrain[i].y + depth * 0.8);
+                }
+            }
+        }
+
+        // Player class
+        class Player {
+            constructor(id, x, color) {
+                this.id = id;
+                this.x = x;
+                this.color = color;
+                this.angle = id === 1 ? -45 : id === 2 ? -90 : -135;
+                this.health = 100;
+                this.maxHealth = 100;
+                this.reload = 0;
+                this.alive = true;
+                this.weaponIndex = 0;
+                this.width = 40;
+                this.height = 25;
+                this.switchCooldown = 0;
+            }
+
+            get weapon() {
+                return WEAPONS[this.weaponIndex];
+            }
+
+            get y() {
+                return getTerrainHeight(this.x) - this.height / 2;
+            }
+
+            update(keys) {
+                if (!this.alive) return;
+
+                const controls = this.getControls();
+                const moveSpeed = 2.5;
+                const aimSpeed = 1.5;
+
+                if (keys[controls.left]) {
+                    this.x = Math.max(30, this.x - moveSpeed);
+                }
+                if (keys[controls.right]) {
+                    this.x = Math.min(W - 30, this.x + moveSpeed);
+                }
+
+                if (keys[controls.up]) {
+                    this.angle -= aimSpeed;
+                }
+                if (keys[controls.down]) {
+                    this.angle += aimSpeed;
+                }
+
+                this.angle = Math.max(-170, Math.min(60, this.angle));
+
+                if (this.reload > 0) {
+                    this.reload--;
+                }
+
+                if (this.switchCooldown > 0) {
+                    this.switchCooldown--;
+                }
+
+                // Weapon switching
+                if (this.switchCooldown === 0) {
+                    if (keys[controls.prevWeapon]) {
+                        this.weaponIndex = (this.weaponIndex - 1 + WEAPONS.length) % WEAPONS.length;
+                        this.switchCooldown = 15;
+                    }
+                    if (keys[controls.nextWeapon]) {
+                        this.weaponIndex = (this.weaponIndex + 1) % WEAPONS.length;
+                        this.switchCooldown = 15;
+                    }
+                }
+
+                if (keys[controls.fire] && this.reload === 0) {
+                    this.fire();
+                    this.reload = this.weapon.reloadTime;
+                }
+            }
+
+            getControls() {
+                if (this.id === 1) {
+                    return {
+                        left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS',
+                        fire: 'Space', prevWeapon: 'KeyQ', nextWeapon: 'KeyE'
+                    };
+                } else if (this.id === 2) {
+                    return {
+                        left: 'KeyJ', right: 'KeyL', up: 'KeyI', down: 'KeyK',
+                        fire: 'KeyB', prevWeapon: 'KeyU', nextWeapon: 'KeyO'
+                    };
+                } else {
+                    return {
+                        left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown',
+                        fire: 'Slash', prevWeapon: 'Comma', nextWeapon: 'Period'
+                    };
+                }
+            }
+
+            fire() {
+                const weapon = this.weapon;
+                const rad = this.angle * Math.PI / 180;
+                const barrelLength = 30;
+
+                for (let i = 0; i < weapon.projectiles; i++) {
+                    const spreadAngle = (i - (weapon.projectiles - 1) / 2) * weapon.spread;
+                    const finalRad = rad + spreadAngle;
+
+                    const startX = this.x + Math.cos(rad) * barrelLength;
+                    const startY = this.y + Math.sin(rad) * barrelLength;
+
+                    projectiles.push(new Projectile(
+                        startX, startY,
+                        Math.cos(finalRad) * weapon.power,
+                        Math.sin(finalRad) * weapon.power,
+                        this.id,
+                        this.color,
+                        weapon
+                    ));
+                }
+
+                // Muzzle flash
+                for (let i = 0; i < 12; i++) {
+                    const startX = this.x + Math.cos(rad) * barrelLength;
+                    const startY = this.y + Math.sin(rad) * barrelLength;
+                    particles.push(new Particle(
+                        startX, startY,
+                        Math.cos(rad) * (3 + Math.random() * 5) + (Math.random() - 0.5) * 3,
+                        Math.sin(rad) * (3 + Math.random() * 5) + (Math.random() - 0.5) * 3,
+                        this.color.light,
+                        15
+                    ));
+                }
+            }
+
+            takeDamage(amount) {
+                this.health -= amount;
+                if (this.health <= 0) {
+                    this.health = 0;
+                    this.alive = false;
+                    this.die();
+                }
+            }
+
+            die() {
+                for (let i = 0; i < 50; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2 + Math.random() * 6;
+                    particles.push(new Particle(
+                        this.x, this.y,
+                        Math.cos(angle) * speed,
+                        Math.sin(angle) * speed,
+                        this.color.main,
+                        40 + Math.random() * 30
+                    ));
+                }
+            }
+
+            draw() {
+                if (!this.alive) return;
+
+                const y = this.y;
+
+                // Tank body
+                ctx.fillStyle = this.color.dark;
+                ctx.beginPath();
+                ctx.roundRect(this.x - this.width/2, y - this.height/2 + 5, this.width, this.height - 5, 5);
+                ctx.fill();
+
+                ctx.fillStyle = this.color.main;
+                ctx.beginPath();
+                ctx.roundRect(this.x - this.width/2 + 3, y - this.height/2, this.width - 6, this.height - 8, 5);
+                ctx.fill();
+
+                // Turret
+                const rad = this.angle * Math.PI / 180;
+                ctx.strokeStyle = this.color.main;
+                ctx.lineWidth = 8;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(this.x, y);
+                ctx.lineTo(this.x + Math.cos(rad) * 30, y + Math.sin(rad) * 30);
+                ctx.stroke();
+
+                // Turret base
+                ctx.fillStyle = this.color.light;
+                ctx.beginPath();
+                ctx.arc(this.x, y, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Aim line
+                ctx.strokeStyle = this.color.main + '30';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 10]);
+                ctx.beginPath();
+                ctx.moveTo(this.x + Math.cos(rad) * 35, y + Math.sin(rad) * 35);
+                ctx.lineTo(this.x + Math.cos(rad) * 200, y + Math.sin(rad) * 200);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Weapon icon above tank
+                ctx.font = '16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(this.weapon.icon, this.x, y - 35);
+            }
+        }
+
+        // Projectile class
+        class Projectile {
+            constructor(x, y, vx, vy, playerId, color, weapon) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.playerId = playerId;
+                this.color = color;
+                this.weapon = weapon;
+                this.radius = weapon.size;
+                this.trail = [];
+                this.alive = true;
+            }
+
+            update() {
+                if (!this.alive) return;
+
+                this.trail.push({ x: this.x, y: this.y });
+                if (this.trail.length > 25) this.trail.shift();
+
+                this.vy += this.weapon.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+
+                const terrainY = getTerrainHeight(this.x);
+                if (this.y >= terrainY) {
+                    this.explode();
+                    return;
+                }
+
+                for (const player of players) {
+                    if (!player.alive || player.id === this.playerId) continue;
+
+                    const dx = this.x - player.x;
+                    const dy = this.y - player.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < 25) {
+                        this.explode();
+                        player.takeDamage(this.weapon.damage);
+                        return;
+                    }
+                }
+
+                if (this.x < -50 || this.x > W + 50 || this.y > H + 50) {
+                    this.alive = false;
+                }
+            }
+
+            explode() {
+                this.alive = false;
+
+                const radius = this.weapon.radius;
+                destroyTerrain(this.x, this.y, radius);
+
+                explosions.push(new Explosion(this.x, this.y, radius, this.color));
+
+                // Splash damage
+                for (const player of players) {
+                    if (!player.alive) continue;
+
+                    const dx = this.x - player.x;
+                    const dy = this.y - player.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < radius + 20) {
+                        const damage = Math.max(0, this.weapon.splash * (1 - dist / (radius + 20)));
+                        player.takeDamage(damage);
+                    }
+                }
+
+                // Cluster bombs
+                if (this.weapon.cluster > 0) {
+                    for (let i = 0; i < this.weapon.cluster; i++) {
+                        const angle = -Math.PI/2 + (Math.random() - 0.5) * Math.PI * 0.8;
+                        const speed = 4 + Math.random() * 4;
+
+                        const clusterWeapon = {
+                            ...WEAPONS[0],
+                            damage: 15,
+                            radius: 25,
+                            splash: 10,
+                            size: 4,
+                            cluster: 0
+                        };
+
+                        projectiles.push(new Projectile(
+                            this.x, this.y,
+                            Math.cos(angle) * speed,
+                            Math.sin(angle) * speed,
+                            this.playerId,
+                            this.color,
+                            clusterWeapon
+                        ));
+                    }
+                }
+
+                // Explosion particles
+                for (let i = 0; i < 25; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2 + Math.random() * 5;
+                    particles.push(new Particle(
+                        this.x, this.y,
+                        Math.cos(angle) * speed,
+                        Math.sin(angle) * speed,
+                        Math.random() > 0.5 ? this.color.main : '#ff9500',
+                        30 + Math.random() * 20
+                    ));
+                }
+
+                // Dirt particles
+                for (let i = 0; i < 12; i++) {
+                    const angle = -Math.PI/2 + (Math.random() - 0.5) * Math.PI;
+                    const speed = 3 + Math.random() * 4;
+                    particles.push(new Particle(
+                        this.x, this.y,
+                        Math.cos(angle) * speed,
+                        Math.sin(angle) * speed,
+                        GROUND_COLOR,
+                        40 + Math.random() * 30
+                    ));
+                }
+            }
+
+            draw() {
+                if (!this.alive) return;
+
+                // Trail
+                for (let i = 0; i < this.trail.length; i++) {
+                    const alpha = i / this.trail.length;
+                    ctx.fillStyle = this.color.main + Math.floor(alpha * 99).toString(16).padStart(2, '0');
+                    ctx.beginPath();
+                    ctx.arc(this.trail[i].x, this.trail[i].y, this.radius * alpha, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Projectile glow
+                const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.radius * 2);
+                gradient.addColorStop(0, this.color.light);
+                gradient.addColorStop(0.5, this.color.main);
+                gradient.addColorStop(1, 'transparent');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Projectile core
+                ctx.fillStyle = this.color.light;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(this.x - 1, this.y - 1, 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Particle class
+        class Particle {
+            constructor(x, y, vx, vy, color, life) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.life = life;
+                this.maxLife = life;
+                this.size = 2 + Math.random() * 4;
+            }
+
+            update() {
+                this.vy += 0.15;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vx *= 0.98;
+                this.life--;
+            }
+
+            draw() {
+                const alpha = this.life / this.maxLife;
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size * alpha, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // Explosion class
+        class Explosion {
+            constructor(x, y, radius, color) {
+                this.x = x;
+                this.y = y;
+                this.radius = 0;
+                this.maxRadius = radius;
+                this.color = color;
+                this.life = 20;
+            }
+
+            update() {
+                this.radius += (this.maxRadius - this.radius) * 0.3;
+                this.life--;
+            }
+
+            draw() {
+                const alpha = this.life / 20;
+
+                const gradient = ctx.createRadialGradient(
+                    this.x, this.y, 0,
+                    this.x, this.y, this.radius
+                );
+                gradient.addColorStop(0, this.color.light + Math.floor(alpha * 80).toString(16).padStart(2, '0'));
+                gradient.addColorStop(0.5, this.color.main + Math.floor(alpha * 50).toString(16).padStart(2, '0'));
+                gradient.addColorStop(1, 'transparent');
+
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Input handling
+        const keys = {};
+        document.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash'].includes(e.code)) {
+                e.preventDefault();
+            }
+        });
+        document.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        // Initialize game
+        function initGame() {
+            generateTerrain();
+
+            players = [
+                new Player(1, W * 0.12, COLORS.p1),
+                new Player(2, W * 0.5, COLORS.p2),
+                new Player(3, W * 0.88, COLORS.p3)
+            ];
+
+            projectiles = [];
+            particles = [];
+            explosions = [];
+            gameOver = false;
+            winner = null;
+
+            document.getElementById('winnerScreen').classList.remove('show', 'p1', 'p2', 'p3');
+        }
+
+        function restartGame() {
+            initGame();
+        }
+
+        // Update UI
+        function updateUI() {
+            for (let i = 1; i <= 3; i++) {
+                const player = players[i - 1];
+                const healthBar = document.getElementById(`health${i}`);
+                const reloadBar = document.getElementById(`reload${i}`);
+                const hud = document.getElementById(`hud${i}`);
+                const weaponName = document.getElementById(`weapon${i}`);
+                const slots = document.getElementById(`slots${i}`);
+
+                healthBar.style.width = `${player.health}%`;
+                reloadBar.style.width = `${100 - (player.reload / player.weapon.reloadTime) * 100}%`;
+                weaponName.textContent = player.weapon.name;
+
+                // Update weapon slots
+                const slotElements = slots.querySelectorAll('.weapon-slot');
+                slotElements.forEach((slot, idx) => {
+                    slot.classList.toggle('active', idx === player.weaponIndex);
+                });
+
+                if (!player.alive) {
+                    hud.classList.add('dead');
+                } else {
+                    hud.classList.remove('dead');
+                }
+            }
+        }
+
+        // Check win condition
+        function checkWinCondition() {
+            const alivePlayers = players.filter(p => p.alive);
+
+            if (alivePlayers.length === 1) {
+                gameOver = true;
+                winner = alivePlayers[0];
+
+                const screen = document.getElementById('winnerScreen');
+                const text = document.getElementById('winnerText');
+
+                screen.classList.add('show', `p${winner.id}`);
+                text.textContent = `Player ${winner.id} Wins!`;
+            } else if (alivePlayers.length === 0) {
+                gameOver = true;
+                const screen = document.getElementById('winnerScreen');
+                const text = document.getElementById('winnerText');
+
+                screen.classList.add('show');
+                text.textContent = 'Draw!';
+                text.style.color = '#fff';
+            }
+        }
+
+        // Draw functions
+        function drawSky() {
+            const gradient = ctx.createLinearGradient(0, 0, 0, H);
+            gradient.addColorStop(0, SKY_GRADIENT[0]);
+            gradient.addColorStop(0.5, SKY_GRADIENT[1]);
+            gradient.addColorStop(1, SKY_GRADIENT[2]);
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, W, H);
+
+            // Stars
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            for (let i = 0; i < 80; i++) {
+                const x = (i * 73) % W;
+                const y = (i * 37) % (H * 0.5);
+                const size = (i % 3) + 1;
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawTerrain() {
+            // Main terrain
+            ctx.fillStyle = GROUND_COLOR;
+            ctx.beginPath();
+            ctx.moveTo(0, H);
+            for (const point of terrain) {
+                ctx.lineTo(point.x, point.y);
+            }
+            ctx.lineTo(W, H);
+            ctx.closePath();
+            ctx.fill();
+
+            // Darker layer
+            ctx.fillStyle = GROUND_DARK;
+            ctx.beginPath();
+            ctx.moveTo(0, H);
+            for (const point of terrain) {
+                ctx.lineTo(point.x, point.y + 35);
+            }
+            ctx.lineTo(W, H);
+            ctx.closePath();
+            ctx.fill();
+
+            // Grass line
+            ctx.strokeStyle = '#4a7c23';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(terrain[0].x, terrain[0].y);
+            for (let i = 1; i < terrain.length; i++) {
+                ctx.lineTo(terrain[i].x, terrain[i].y);
+            }
+            ctx.stroke();
+        }
+
+        // Game loop
+        function gameLoop() {
+            ctx.clearRect(0, 0, W, H);
+
+            drawSky();
+            drawTerrain();
+
+            if (!gameOver) {
+                for (const player of players) {
+                    player.update(keys);
+                }
+
+                for (const proj of projectiles) {
+                    proj.update();
+                }
+
+                for (const particle of particles) {
+                    particle.update();
+                }
+
+                for (const explosion of explosions) {
+                    explosion.update();
+                }
+
+                projectiles = projectiles.filter(p => p.alive);
+                particles = particles.filter(p => p.life > 0);
+                explosions = explosions.filter(e => e.life > 0);
+
+                checkWinCondition();
+            }
+
+            for (const explosion of explosions) {
+                explosion.draw();
+            }
+
+            for (const proj of projectiles) {
+                proj.draw();
+            }
+
+            for (const particle of particles) {
+                particle.draw();
+            }
+
+            for (const player of players) {
+                player.draw();
+            }
+
+            updateUI();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start
+        initGame();
+        gameLoop();
+    </script>
+</body>
+</html>

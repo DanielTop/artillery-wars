@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artillery Wars Online</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            overflow: hidden;
+            color: white;
+        }
+
+        /* Lobby */
+        .lobby {
+            text-align: center;
+            padding: 40px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .lobby h1 {
+            font-size: 48px;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #ff6b6b, #4ecdc4, #ffe66d);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .lobby p {
+            opacity: 0.7;
+            margin-bottom: 30px;
+        }
+
+        .lobby input {
+            padding: 15px 25px;
+            font-size: 18px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            margin-bottom: 15px;
+            width: 300px;
+            text-align: center;
+        }
+
+        .lobby input::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+
+        .lobby button {
+            padding: 15px 40px;
+            font-size: 20px;
+            border: none;
+            border-radius: 30px;
+            background: linear-gradient(135deg, #ff6b6b, #ff8e8e);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: block;
+            width: 300px;
+            margin: 10px auto;
+        }
+
+        .lobby button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(255,107,107,0.4);
+        }
+
+        .lobby button.secondary {
+            background: linear-gradient(135deg, #4ecdc4, #6ee7df);
+        }
+
+        .lobby button.secondary:hover {
+            box-shadow: 0 10px 30px rgba(78,205,196,0.4);
+        }
+
+        .players-list {
+            margin: 20px 0;
+            text-align: left;
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .players-list h3 {
+            margin-bottom: 10px;
+            opacity: 0.7;
+        }
+
+        .player-item {
+            padding: 8px 12px;
+            margin: 5px 0;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .player-item.p1 { background: rgba(255,107,107,0.3); }
+        .player-item.p2 { background: rgba(78,205,196,0.3); }
+        .player-item.p3 { background: rgba(255,230,109,0.3); }
+
+        .player-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .p1 .player-dot { background: #ff6b6b; }
+        .p2 .player-dot { background: #4ecdc4; }
+        .p3 .player-dot { background: #ffe66d; }
+
+        .waiting {
+            opacity: 0.6;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        .room-info {
+            margin-top: 20px;
+            padding: 10px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .room-info code {
+            background: rgba(0,0,0,0.3);
+            padding: 3px 8px;
+            border-radius: 4px;
+        }
+
+        /* Game */
+        .game-container {
+            position: relative;
+            display: none;
+        }
+
+        canvas {
+            display: block;
+            max-width: 100vw;
+            max-height: 100vh;
+        }
+
+        .ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .player-hud {
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            padding: 10px 15px;
+            border-radius: 10px;
+            min-width: 160px;
+            transition: all 0.3s ease;
+        }
+
+        .player-hud.dead {
+            opacity: 0.4;
+            transform: scale(0.95);
+        }
+
+        .player-hud.you {
+            box-shadow: 0 0 20px rgba(255,255,255,0.3);
+        }
+
+        .player-hud.p1 { border-left: 4px solid #ff6b6b; }
+        .player-hud.p2 { border-left: 4px solid #4ecdc4; }
+        .player-hud.p3 { border-left: 4px solid #ffe66d; }
+
+        .player-name {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .p1 .player-name { color: #ff6b6b; }
+        .p2 .player-name { color: #4ecdc4; }
+        .p3 .player-name { color: #ffe66d; }
+
+        .you-tag {
+            font-size: 10px;
+            background: rgba(255,255,255,0.2);
+            padding: 2px 6px;
+            border-radius: 3px;
+            margin-left: 5px;
+        }
+
+        .weapon-name {
+            font-size: 11px;
+            opacity: 0.8;
+            font-weight: 400;
+        }
+
+        .health-bar {
+            height: 8px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 6px;
+        }
+
+        .health-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .p1 .health-fill { background: linear-gradient(90deg, #ff6b6b, #ee5a5a); }
+        .p2 .health-fill { background: linear-gradient(90deg, #4ecdc4, #3dbdb5); }
+        .p3 .health-fill { background: linear-gradient(90deg, #ffe66d, #ffd93d); }
+
+        .reload-bar {
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .reload-fill {
+            height: 100%;
+            background: rgba(255,255,255,0.6);
+            border-radius: 2px;
+            transition: width 0.1s linear;
+        }
+
+        .weapon-slots {
+            display: flex;
+            gap: 4px;
+        }
+
+        .weapon-slot {
+            width: 28px;
+            height: 28px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            opacity: 0.5;
+            transition: all 0.2s ease;
+        }
+
+        .weapon-slot.active {
+            opacity: 1;
+            background: rgba(255,255,255,0.25);
+            transform: scale(1.1);
+        }
+
+        .controls-hint {
+            position: fixed;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .control-group {
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.9);
+        }
+
+        .control-group kbd {
+            background: rgba(255,255,255,0.15);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: inherit;
+            margin: 0 2px;
+        }
+
+        .winner-screen {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(5px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+            z-index: 200;
+        }
+
+        .winner-screen.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .winner-text {
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            text-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+
+        .winner-screen.p1 .winner-text { color: #ff6b6b; }
+        .winner-screen.p2 .winner-text { color: #4ecdc4; }
+        .winner-screen.p3 .winner-text { color: #ffe66d; }
+
+        .restart-btn {
+            background: rgba(255,255,255,0.15);
+            border: 2px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 12px 30px;
+            font-size: 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            pointer-events: auto;
+        }
+
+        .restart-btn:hover {
+            background: rgba(255,255,255,0.25);
+            transform: scale(1.05);
+        }
+
+        .connection-status {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            padding: 8px 15px;
+            background: rgba(0,0,0,0.6);
+            border-radius: 20px;
+            font-size: 12px;
+            z-index: 300;
+        }
+
+        .connection-status.connected { color: #4ecdc4; }
+        .connection-status.disconnected { color: #ff6b6b; }
+    </style>
+</head>
+<body>
+    <div class="connection-status" id="connectionStatus">Connecting...</div>
+
+    <!-- Lobby -->
+    <div class="lobby" id="lobby">
+        <h1>Artillery Wars</h1>
+        <p>Online multiplayer tank battle!</p>
+
+        <input type="text" id="playerName" placeholder="Your Name" maxlength="15">
+        <input type="text" id="roomId" placeholder="Room Code (leave empty for random)">
+
+        <button onclick="joinRoom()">Join Game</button>
+        <button class="secondary" onclick="createRoom()">Create New Room</button>
+
+        <div class="players-list" id="playersList" style="display: none;">
+            <h3>Players in Room:</h3>
+            <div id="playersContainer"></div>
+        </div>
+
+        <div class="room-info" id="roomInfo" style="display: none;">
+            Room: <code id="roomCode"></code>
+            <br><small>Share this code with friends!</small>
+        </div>
+
+        <button id="startBtn" style="display: none; margin-top: 20px;" onclick="startGame()">
+            Start Game
+        </button>
+    </div>
+
+    <!-- Game -->
+    <div class="game-container" id="gameContainer">
+        <canvas id="game" width="2400" height="1200"></canvas>
+
+        <div class="ui-overlay" id="uiOverlay"></div>
+
+        <div class="controls-hint">
+            <div class="control-group">
+                <kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> move
+                &nbsp;
+                <kbd>W</kbd><kbd>S</kbd> or <kbd>↑</kbd><kbd>↓</kbd> aim
+                &nbsp;
+                <kbd>Space</kbd> fire
+                &nbsp;
+                <kbd>Q</kbd><kbd>E</kbd> weapon
+            </div>
+        </div>
+
+        <div class="winner-screen" id="winnerScreen">
+            <div class="winner-text" id="winnerText">Player Wins!</div>
+            <button class="restart-btn" onclick="requestRestart()">Play Again</button>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // Socket connection
+        const socket = io();
+
+        // Game state
+        let myPlayerId = null;
+        let myPlayerNum = null;
+        let gameState = null;
+        let inGame = false;
+
+        // Canvas
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width;
+        const H = canvas.height;
+
+        // Weapons
+        const WEAPONS = [
+            { name: 'Standard', icon: '💥', reloadTime: 50 },
+            { name: 'Heavy', icon: '💣', reloadTime: 90 },
+            { name: 'Shotgun', icon: '🔥', reloadTime: 60 },
+            { name: 'Cluster', icon: '✨', reloadTime: 80 }
+        ];
+
+        // Colors
+        const COLORS = [
+            { main: '#ff6b6b', dark: '#cc5555', light: '#ff8a8a' },
+            { main: '#4ecdc4', dark: '#3ba89f', light: '#7eddd6' },
+            { main: '#ffe66d', dark: '#ccb855', light: '#fff09a' }
+        ];
+
+        // Visual effects
+        let particles = [];
+        let explosions = [];
+        let projectileTrails = new Map();
+
+        // Input
+        const keys = {};
+        let currentAngle = -90;
+        let currentX = 0;
+        let currentWeaponIndex = 0;
+
+        // Connection status
+        socket.on('connect', () => {
+            document.getElementById('connectionStatus').textContent = 'Connected';
+            document.getElementById('connectionStatus').className = 'connection-status connected';
+        });
+
+        socket.on('disconnect', () => {
+            document.getElementById('connectionStatus').textContent = 'Disconnected';
+            document.getElementById('connectionStatus').className = 'connection-status disconnected';
+        });
+
+        // Lobby functions
+        function generateRoomCode() {
+            return Math.random().toString(36).substring(2, 8).toUpperCase();
+        }
+
+        function createRoom() {
+            const roomId = generateRoomCode();
+            document.getElementById('roomId').value = roomId;
+            joinRoom();
+        }
+
+        function joinRoom() {
+            const name = document.getElementById('playerName').value.trim() || 'Player';
+            const roomId = document.getElementById('roomId').value.trim() || generateRoomCode();
+
+            socket.emit('joinRoom', { roomId, name });
+        }
+
+        socket.on('joined', (data) => {
+            myPlayerId = data.playerId;
+            myPlayerNum = data.playerNum;
+            gameState = data.state;
+
+            document.getElementById('roomCode').textContent = socket.id.substring(0, 6);
+            document.getElementById('roomInfo').style.display = 'block';
+            document.getElementById('playersList').style.display = 'block';
+
+            updatePlayersList();
+
+            if (data.state.players.length >= 2) {
+                document.getElementById('startBtn').style.display = 'block';
+            }
+        });
+
+        socket.on('playerJoined', (data) => {
+            if (gameState) {
+                gameState.players.push(data.player);
+                updatePlayersList();
+
+                if (gameState.players.length >= 2) {
+                    document.getElementById('startBtn').style.display = 'block';
+                }
+            }
+        });
+
+        socket.on('playerLeft', (data) => {
+            if (gameState) {
+                gameState.players = gameState.players.filter(p => p.id !== data.playerId);
+                updatePlayersList();
+            }
+        });
+
+        socket.on('roomFull', () => {
+            alert('Room is full! Try another room.');
+        });
+
+        function updatePlayersList() {
+            const container = document.getElementById('playersContainer');
+            container.innerHTML = '';
+
+            for (const player of gameState.players) {
+                const div = document.createElement('div');
+                div.className = `player-item p${player.num}`;
+                div.innerHTML = `
+                    <div class="player-dot"></div>
+                    <span>${player.name}</span>
+                    ${player.id === myPlayerId ? '<span class="you-tag">YOU</span>' : ''}
+                `;
+                container.appendChild(div);
+            }
+
+            // Add waiting slots
+            for (let i = gameState.players.length + 1; i <= 3; i++) {
+                const div = document.createElement('div');
+                div.className = `player-item p${i} waiting`;
+                div.innerHTML = `
+                    <div class="player-dot"></div>
+                    <span>Waiting for player...</span>
+                `;
+                container.appendChild(div);
+            }
+        }
+
+        function startGame() {
+            socket.emit('startGame');
+        }
+
+        socket.on('gameStarted', () => {
+            document.getElementById('lobby').style.display = 'none';
+            document.getElementById('gameContainer').style.display = 'block';
+            inGame = true;
+
+            // Initialize my position
+            const myPlayer = gameState.players.find(p => p.id === myPlayerId);
+            if (myPlayer) {
+                currentX = myPlayer.x;
+                currentAngle = myPlayer.angle;
+                currentWeaponIndex = myPlayer.weaponIndex;
+            }
+
+            buildUI();
+            gameLoop();
+        });
+
+        // Game events
+        socket.on('state', (state) => {
+            gameState = state;
+            updateUI();
+        });
+
+        socket.on('fired', (data) => {
+            // Create visual trails for projectiles
+            for (const proj of data.projectiles) {
+                projectileTrails.set(proj.id, []);
+
+                // Muzzle flash
+                const color = COLORS[proj.playerNum - 1];
+                for (let i = 0; i < 10; i++) {
+                    particles.push({
+                        x: proj.x,
+                        y: proj.y,
+                        vx: proj.vx * 0.3 + (Math.random() - 0.5) * 3,
+                        vy: proj.vy * 0.3 + (Math.random() - 0.5) * 3,
+                        color: color.light,
+                        life: 15,
+                        maxLife: 15,
+                        size: 3 + Math.random() * 3
+                    });
+                }
+            }
+        });
+
+        socket.on('gameUpdate', (data) => {
+            if (data.terrain) {
+                gameState.terrain = data.terrain;
+            }
+
+            for (const exp of data.explosions) {
+                const color = COLORS[exp.playerNum - 1];
+                explosions.push({
+                    x: exp.x,
+                    y: exp.y,
+                    radius: 0,
+                    maxRadius: exp.radius,
+                    color: color,
+                    life: 20
+                });
+
+                // Explosion particles
+                for (let i = 0; i < 25; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2 + Math.random() * 5;
+                    particles.push({
+                        x: exp.x,
+                        y: exp.y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        color: Math.random() > 0.5 ? color.main : '#ff9500',
+                        life: 30 + Math.random() * 20,
+                        maxLife: 50,
+                        size: 3 + Math.random() * 4
+                    });
+                }
+
+                // Dirt particles
+                for (let i = 0; i < 12; i++) {
+                    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI;
+                    const speed = 3 + Math.random() * 4;
+                    particles.push({
+                        x: exp.x,
+                        y: exp.y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        color: '#2d5016',
+                        life: 40 + Math.random() * 30,
+                        maxLife: 70,
+                        size: 3 + Math.random() * 4
+                    });
+                }
+            }
+
+            if (data.gameOver) {
+                showWinner(data.winner);
+            }
+        });
+
+        socket.on('gameRestarted', (data) => {
+            gameState = data.state;
+            particles = [];
+            explosions = [];
+            projectileTrails.clear();
+
+            const myPlayer = gameState.players.find(p => p.id === myPlayerId);
+            if (myPlayer) {
+                currentX = myPlayer.x;
+                currentAngle = myPlayer.angle;
+                currentWeaponIndex = myPlayer.weaponIndex;
+            }
+
+            document.getElementById('winnerScreen').classList.remove('show', 'p1', 'p2', 'p3');
+            updateUI();
+        });
+
+        function showWinner(winner) {
+            const screen = document.getElementById('winnerScreen');
+            const text = document.getElementById('winnerText');
+
+            if (winner) {
+                screen.classList.add('show', `p${winner.num}`);
+                text.textContent = `${winner.name} Wins!`;
+            } else {
+                screen.classList.add('show');
+                text.textContent = 'Draw!';
+                text.style.color = '#fff';
+            }
+        }
+
+        function requestRestart() {
+            socket.emit('restart');
+        }
+
+        // Build UI
+        function buildUI() {
+            const overlay = document.getElementById('uiOverlay');
+            overlay.innerHTML = '';
+
+            for (let i = 1; i <= 3; i++) {
+                const player = gameState.players.find(p => p.num === i);
+                const isMe = player && player.id === myPlayerId;
+
+                const hud = document.createElement('div');
+                hud.className = `player-hud p${i}${isMe ? ' you' : ''}${!player ? ' empty' : ''}`;
+                hud.id = `hud${i}`;
+                hud.innerHTML = `
+                    <div class="player-name">
+                        ${player ? player.name : 'Waiting...'}
+                        ${isMe ? '<span class="you-tag">YOU</span>' : ''}
+                        <span class="weapon-name" id="weapon${i}">${player ? WEAPONS[player.weaponIndex].name : ''}</span>
+                    </div>
+                    <div class="health-bar"><div class="health-fill" id="health${i}" style="width: ${player ? player.health : 0}%"></div></div>
+                    <div class="reload-bar"><div class="reload-fill" id="reload${i}" style="width: 100%"></div></div>
+                    <div class="weapon-slots" id="slots${i}">
+                        ${WEAPONS.map((w, idx) => `<div class="weapon-slot${player && player.weaponIndex === idx ? ' active' : ''}">${w.icon}</div>`).join('')}
+                    </div>
+                `;
+                overlay.appendChild(hud);
+            }
+        }
+
+        // Update UI
+        function updateUI() {
+            if (!gameState) return;
+
+            for (const player of gameState.players) {
+                const healthBar = document.getElementById(`health${player.num}`);
+                const reloadBar = document.getElementById(`reload${player.num}`);
+                const hud = document.getElementById(`hud${player.num}`);
+                const weaponName = document.getElementById(`weapon${player.num}`);
+                const slots = document.getElementById(`slots${player.num}`);
+
+                if (healthBar) healthBar.style.width = `${player.health}%`;
+                if (reloadBar) {
+                    const weapon = WEAPONS[player.weaponIndex];
+                    const reloadPercent = 100 - (player.reload / weapon.reloadTime) * 100;
+                    reloadBar.style.width = `${Math.max(0, Math.min(100, reloadPercent))}%`;
+                }
+                if (weaponName) weaponName.textContent = WEAPONS[player.weaponIndex].name;
+
+                if (slots) {
+                    const slotElements = slots.querySelectorAll('.weapon-slot');
+                    slotElements.forEach((slot, idx) => {
+                        slot.classList.toggle('active', idx === player.weaponIndex);
+                    });
+                }
+
+                if (hud) {
+                    hud.classList.toggle('dead', !player.alive);
+                }
+            }
+        }
+
+        // Input handling
+        document.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+                e.preventDefault();
+            }
+        });
+
+        document.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        // Send input to server
+        function processInput() {
+            if (!inGame || !gameState) return;
+
+            const myPlayer = gameState.players.find(p => p.id === myPlayerId);
+            if (!myPlayer || !myPlayer.alive) return;
+
+            const moveSpeed = 2.5;
+            const aimSpeed = 1.5;
+            let changed = false;
+
+            // Movement
+            if (keys['KeyA'] || keys['ArrowLeft']) {
+                currentX = Math.max(30, currentX - moveSpeed);
+                changed = true;
+            }
+            if (keys['KeyD'] || keys['ArrowRight']) {
+                currentX = Math.min(W - 30, currentX + moveSpeed);
+                changed = true;
+            }
+
+            // Aiming
+            if (keys['KeyW'] || keys['ArrowUp']) {
+                currentAngle = Math.max(-170, currentAngle - aimSpeed);
+                changed = true;
+            }
+            if (keys['KeyS'] || keys['ArrowDown']) {
+                currentAngle = Math.min(60, currentAngle + aimSpeed);
+                changed = true;
+            }
+
+            // Weapon switch
+            if (keys['KeyQ']) {
+                keys['KeyQ'] = false; // prevent repeat
+                currentWeaponIndex = (currentWeaponIndex - 1 + WEAPONS.length) % WEAPONS.length;
+                changed = true;
+            }
+            if (keys['KeyE']) {
+                keys['KeyE'] = false;
+                currentWeaponIndex = (currentWeaponIndex + 1) % WEAPONS.length;
+                changed = true;
+            }
+
+            if (changed) {
+                socket.emit('update', {
+                    x: currentX,
+                    angle: currentAngle,
+                    weaponIndex: currentWeaponIndex
+                });
+            }
+
+            // Fire
+            if (keys['Space']) {
+                keys['Space'] = false; // prevent auto-fire
+                socket.emit('fire');
+            }
+        }
+
+        // Drawing
+        function drawSky() {
+            const gradient = ctx.createLinearGradient(0, 0, 0, H);
+            gradient.addColorStop(0, '#1a1a2e');
+            gradient.addColorStop(0.5, '#16213e');
+            gradient.addColorStop(1, '#0f3460');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, W, H);
+
+            // Stars
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            for (let i = 0; i < 80; i++) {
+                const x = (i * 73) % W;
+                const y = (i * 37) % (H * 0.5);
+                const size = (i % 3) + 1;
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawTerrain() {
+            if (!gameState || !gameState.terrain.length) return;
+
+            ctx.fillStyle = '#2d5016';
+            ctx.beginPath();
+            ctx.moveTo(0, H);
+            for (const point of gameState.terrain) {
+                ctx.lineTo(point.x, point.y);
+            }
+            ctx.lineTo(W, H);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#1e3a0f';
+            ctx.beginPath();
+            ctx.moveTo(0, H);
+            for (const point of gameState.terrain) {
+                ctx.lineTo(point.x, point.y + 35);
+            }
+            ctx.lineTo(W, H);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#4a7c23';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(gameState.terrain[0].x, gameState.terrain[0].y);
+            for (let i = 1; i < gameState.terrain.length; i++) {
+                ctx.lineTo(gameState.terrain[i].x, gameState.terrain[i].y);
+            }
+            ctx.stroke();
+        }
+
+        function drawPlayers() {
+            if (!gameState) return;
+
+            for (const player of gameState.players) {
+                if (!player.alive) continue;
+
+                const color = player.color;
+                const y = player.y;
+
+                // Tank body
+                ctx.fillStyle = color.dark;
+                ctx.beginPath();
+                ctx.roundRect(player.x - 20, y - 7, 40, 20, 5);
+                ctx.fill();
+
+                ctx.fillStyle = color.main;
+                ctx.beginPath();
+                ctx.roundRect(player.x - 17, y - 12, 34, 17, 5);
+                ctx.fill();
+
+                // Turret
+                const rad = player.angle * Math.PI / 180;
+                ctx.strokeStyle = color.main;
+                ctx.lineWidth = 8;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(player.x, y);
+                ctx.lineTo(player.x + Math.cos(rad) * 30, y + Math.sin(rad) * 30);
+                ctx.stroke();
+
+                // Turret base
+                ctx.fillStyle = color.light;
+                ctx.beginPath();
+                ctx.arc(player.x, y, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Aim line
+                ctx.strokeStyle = color.main + '30';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 10]);
+                ctx.beginPath();
+                ctx.moveTo(player.x + Math.cos(rad) * 35, y + Math.sin(rad) * 35);
+                ctx.lineTo(player.x + Math.cos(rad) * 200, y + Math.sin(rad) * 200);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Weapon icon
+                ctx.font = '16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(WEAPONS[player.weaponIndex].icon, player.x, y - 35);
+
+                // Name tag
+                ctx.font = '12px Arial';
+                ctx.fillStyle = 'white';
+                ctx.fillText(player.name, player.x, y - 50);
+            }
+        }
+
+        function drawProjectiles() {
+            if (!gameState || !gameState.projectiles) return;
+
+            for (const proj of gameState.projectiles) {
+                const color = COLORS[proj.playerNum - 1];
+
+                // Update trail
+                let trail = projectileTrails.get(proj.id);
+                if (!trail) {
+                    trail = [];
+                    projectileTrails.set(proj.id, trail);
+                }
+                trail.push({ x: proj.x, y: proj.y });
+                if (trail.length > 20) trail.shift();
+
+                // Draw trail
+                for (let i = 0; i < trail.length; i++) {
+                    const alpha = i / trail.length;
+                    ctx.fillStyle = color.main + Math.floor(alpha * 99).toString(16).padStart(2, '0');
+                    ctx.beginPath();
+                    ctx.arc(trail[i].x, trail[i].y, proj.size * alpha, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Draw projectile
+                const gradient = ctx.createRadialGradient(proj.x, proj.y, 0, proj.x, proj.y, proj.size * 2);
+                gradient.addColorStop(0, color.light);
+                gradient.addColorStop(0.5, color.main);
+                gradient.addColorStop(1, 'transparent');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(proj.x, proj.y, proj.size * 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = color.light;
+                ctx.beginPath();
+                ctx.arc(proj.x, proj.y, proj.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function updateParticles() {
+            for (const p of particles) {
+                p.vy += 0.15;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.98;
+                p.life--;
+            }
+            particles = particles.filter(p => p.life > 0);
+        }
+
+        function drawParticles() {
+            for (const p of particles) {
+                const alpha = p.life / p.maxLife;
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function updateExplosions() {
+            for (const e of explosions) {
+                e.radius += (e.maxRadius - e.radius) * 0.3;
+                e.life--;
+            }
+            explosions = explosions.filter(e => e.life > 0);
+        }
+
+        function drawExplosions() {
+            for (const e of explosions) {
+                const alpha = e.life / 20;
+
+                const gradient = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.radius);
+                gradient.addColorStop(0, e.color.light + Math.floor(alpha * 80).toString(16).padStart(2, '0'));
+                gradient.addColorStop(0.5, e.color.main + Math.floor(alpha * 50).toString(16).padStart(2, '0'));
+                gradient.addColorStop(1, 'transparent');
+
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Game loop
+        function gameLoop() {
+            if (!inGame) return;
+
+            processInput();
+
+            ctx.clearRect(0, 0, W, H);
+
+            drawSky();
+            drawTerrain();
+
+            updateExplosions();
+            drawExplosions();
+
+            drawProjectiles();
+
+            updateParticles();
+            drawParticles();
+
+            drawPlayers();
+
+            updateUI();
+
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
